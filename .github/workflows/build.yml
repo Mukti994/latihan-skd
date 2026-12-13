@@ -14,6 +14,13 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { variant: skd, file: LatihanSKD.apk }
+          - { variant: twk, file: LatihanTWK.apk }
+          - { variant: tiu, file: LatihanTIU.apk }
+          - { variant: tkp, file: LatihanTKP.apk }
     steps:
       - uses: actions/checkout@v4
 
@@ -29,22 +36,47 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
-      - name: Build APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Siapkan isi aplikasi ${{ matrix.variant }}
+        if: matrix.variant != 'skd'
+        run: |
+          python3 tools/variants.py app/src/main/assets /tmp/var
+          rm -rf app/src/main/assets
+          cp -r /tmp/var/${{ matrix.variant }} app/src/main/assets
+          ls app/src/main/assets
 
-      - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk LatihanSKD.apk
+      - name: Build APK
+        run: gradle assembleDebug -PskdVariant=${{ matrix.variant }} --no-daemon --stacktrace
+
+      - run: cp app/build/outputs/apk/debug/app-debug.apk ${{ matrix.file }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: LatihanSKD-apk
-          path: LatihanSKD.apk
+          name: apk-${{ matrix.variant }}
+          path: ${{ matrix.file }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: apk-*
+          merge-multiple: true
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.${{ github.run_number }}
-          name: Latihan SKD v1.${{ github.run_number }}
-          body: APK Latihan SKD CPNS (990 soal, offline). Unduh file LatihanSKD.apk di bawah, lalu pasang di HP Android.
-          files: LatihanSKD.apk
+          tag_name: v2.${{ github.run_number }}
+          name: Latihan SKD v2.${{ github.run_number }}
+          body: |
+            Empat aplikasi Android (offline), bisa dipasang berdampingan:
+            - LatihanSKD.apk: SKD lengkap, 990 soal, simulasi 110 soal / 100 menit
+            - LatihanTWK.apk: 250 soal TWK, simulasi 30 soal / 27 menit
+            - LatihanTIU.apk: 440 soal TIU, simulasi 35 soal / 32 menit
+            - LatihanTKP.apk: 300 soal TKP, simulasi 45 soal / 41 menit
+          files: |
+            LatihanSKD.apk
+            LatihanTWK.apk
+            LatihanTIU.apk
+            LatihanTKP.apk
           make_latest: true

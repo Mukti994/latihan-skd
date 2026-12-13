@@ -42,6 +42,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .hero{display:grid;gap:6px;margin-bottom:22px}.hero h1{font-size:clamp(30px,4.4vw,46px);letter-spacing:-.02em}
 .stats{display:flex;gap:22px;flex-wrap:wrap;margin-top:8px}.stat b{display:block;font-size:26px;letter-spacing:-.02em}.stat span{font-size:13px;color:var(--mute)}
 .board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.board.one{grid-template-columns:minmax(0,1fr)}
 @media(max-width:900px){.board{grid-template-columns:minmax(0,1fr)}}
 .sub{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .sub header{padding:16px 18px 12px;border-top:6px solid var(--c)}.sub h2{font-size:22px}.sub header p{margin:4px 0 0;font-size:14px;color:var(--mute)}
@@ -77,6 +78,7 @@ details.exp{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}de
 <style>
 .timer{font-variant-numeric:tabular-nums;font-weight:800;font-size:22px}.timer.low{color:var(--red)}
 .res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}@media(max-width:700px){.res{grid-template-columns:minmax(0,1fr)}}
+.res.one{grid-template-columns:minmax(0,1fr);max-width:420px}
 .rbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;border-top:6px solid var(--c)}.rbox b{font-size:34px;letter-spacing:-.02em}
 .bar{height:10px;background:var(--line);border-radius:9px;position:relative;margin:10px 0 4px}.bar i{position:absolute;inset:0 auto 0 0;border-radius:9px;background:var(--c)}.bar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
 .big{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.02em;margin:0}
@@ -98,10 +100,12 @@ a{color:var(--red)}
 <script>
 {
 const L='ABCDE',PG={TWK:65,TIU:80,TKP:166},MAX={TWK:150,TIU:175,TKP:225},NQ={TWK:30,TIU:35,TKP:45},COL={TWK:'var(--red)',TIU:'var(--tiu)',TKP:'var(--tkp)'};
+// Aplikasi satu subtes: <html data-only="TWK|TIU|TKP">. Tanpa atribut = SKD lengkap.
+const ONLY=document.documentElement.dataset.only||'',KINDS=ONLY?[ONLY]:['TWK','TIU','TKP'],SIMQ=KINDS.reduce((a,k)=>a+NQ[k],0),SIMMIN=ONLY?Math.round(SIMQ*100/110):100,SIMMAX=KINDS.reduce((a,k)=>a+MAX[k],0),SNAME=ONLY?'Simulasi '+ONLY:'Simulasi SKD',KP=ONLY?'-'+ONLY.toLowerCase():'';
 const KDESC={TWK:'Tes Wawasan Kebangsaan · benar 5, salah 0',TIU:'Tes Intelegensia Umum · benar 5, salah 0',TKP:'Tes Karakteristik Pribadi · tiap opsi bernilai 1–5'};
 const app=document.getElementById('app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const store={get(k,d){try{const v=localStorage.getItem(k+KP);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k+KP,JSON.stringify(v))}catch(e){}}};
 let D=null,T={},prog=store.get('skd-prog',{}),view={name:'home'},sim=store.get('skd-sim',null),tick=null;
 const key=(t,n)=>t+'-'+n, Qof=r=>T[r.t].questions[r.n-1];
 const pts=(r,c)=>{const t=T[r.t],q=Qof(r);if(c==null)return 0;return t.kind==='TKP'?q.s[c]:(c===q.a?5:0)};
@@ -111,17 +115,17 @@ const saveProg=()=>store.set('skd-prog',prog);
 function stat(t){let a=0,g=0;for(const q of t.questions){const p=prog[key(t.id,q.n)];if(p!=null){a++;if(ok({t:t.id,n:q.n},p))g++}}return{a,g,n:t.questions.length}}
 
 function home(){
- const kinds=['TWK','TIU','TKP'];let tot=0,ans=0,good=0;
+ const kinds=KINDS;let tot=0,ans=0,good=0;
  const cols=kinds.map(k=>{const ts=D.topics.filter(t=>t.kind===k);let rows='',kn=0;
   for(const t of ts){const s=stat(t);tot+=s.n;ans+=s.a;good+=s.g;kn+=s.n;
    rows+=`<button class="trow" data-topic="${esc(t.id)}"><span class="nm">${esc(t.title)}</span><span class="ct">${s.a}/${s.n}</span><span class="meter" aria-hidden="true"><i style="width:${s.g/s.n*100}%;background:var(--ok)"></i><i style="width:${(s.a-s.g)/s.n*100}%;background:var(--red);opacity:.55"></i></span></button>`}
   return `<section class="sub" style="--c:${COL[k]}"><header><h2>${k}</h2><p>${KDESC[k]} · ${kn} soal</p></header>${rows}</section>`}).join('');
  const wrong=allRefs().filter(r=>prog[key(r.t,r.n)]!=null&&!ok(r,prog[key(r.t,r.n)])).length;
- app.innerHTML=`<div class="hero"><h1>Latihan SKD CPNS</h1><p class="mute" style="margin:0">${D.topics.length} topik dari materi Yudi Pilato. Pilih topik untuk latihan satu per satu dengan pembahasan, atau coba simulasi 110 soal.</p>
+ app.innerHTML=`<div class="hero"><h1>${ONLY?'Latihan '+ONLY+' CPNS':'Latihan SKD CPNS'}</h1><p class="mute" style="margin:0">${D.topics.length} topik dari materi Yudi Pilato. Pilih topik untuk latihan satu per satu dengan pembahasan, atau coba simulasi ${SIMQ} soal.</p>
  <div class="stats"><div class="stat"><b>${tot}</b><span>soal di bank</span></div><div class="stat"><b>${ans}</b><span>sudah dijawab</span></div><div class="stat"><b>${ans?Math.round(good/ans*100):0}%</b><span>jawaban terbaik</span></div></div></div>
- <div class="board">${cols}</div>
+ <div class="board${ONLY?' one':''}">${cols}</div>
  <p class="legend"><span><i style="background:var(--ok)"></i>jawaban terbaik</span><span><i style="background:var(--red);opacity:.55"></i>salah / skor di bawah 5</span><span><i style="background:var(--line)"></i>belum dijawab</span></p>
- <div class="cta"><button class="btn-red" data-go="sim">Mulai simulasi SKD (110 soal · 100 menit)</button>${wrong?`<button id="redo">Ulangi ${wrong} soal yang salah</button>`:''}<button id="reset" class="sm">Hapus progres</button></div>`;
+ <div class="cta"><button class="btn-red" data-go="sim">Mulai simulasi ${ONLY||'SKD'} (${SIMQ} soal · ${SIMMIN} menit)</button>${wrong?`<button id="redo">Ulangi ${wrong} soal yang salah</button>`:''}<button id="reset" class="sm">Hapus progres</button></div>`;
  app.querySelectorAll('[data-topic]').forEach(b=>b.onclick=()=>{const t=T[b.dataset.topic];practice(t.title,t.questions.map(q=>({t:t.id,n:q.n})),0)});
  const r=document.getElementById('redo');if(r)r.onclick=()=>practice('Ulangi soal yang salah',allRefs().filter(r=>prog[key(r.t,r.n)]!=null&&!ok(r,prog[key(r.t,r.n)])),0);
  document.getElementById('reset').onclick=()=>ask('Hapus seluruh progres latihan di browser ini?',()=>{prog={};saveProg();home()});
@@ -165,28 +169,28 @@ document.addEventListener('keydown',e=>{if(view.name!=='prac'||e.target.closest(
 /* ---------- simulation ---------- */
 function learnOn(){return sim&&sim.learn!=null?sim.learn:store.get('skd-learn',true)}
 function showVerdict(){const vd=app.querySelector('.verdict');if(vd)vd.scrollIntoView({behavior:'smooth',block:'center'})}
-function sample(kind,n){const ts=D.topics.filter(t=>t.kind===kind),per=ts.map(()=>Math.floor(n/ts.length));const extra=[...ts.keys()].sort(()=>Math.random()-.5);for(let i=0;i<n-per.reduce((a,b)=>a+b,0);i++)per[extra[i]]++;
+function sample(kind,n){const ts=D.topics.filter(t=>t.kind===kind),per=ts.map(()=>Math.floor(n/ts.length));const extra=[...ts.keys()].sort(()=>Math.random()-.5);const rem=n-per.reduce((a,b)=>a+b,0);for(let i=0;i<rem;i++)per[extra[i%extra.length]]++;
  return ts.flatMap((t,i)=>[...t.questions].sort(()=>Math.random()-.5).slice(0,per[i]).map(q=>({t:t.id,n:q.n}))).sort(()=>Math.random()-.5)}
 function simHome(){stopTick();view={name:'sim'};const last=store.get('skd-hist',[]);
  const running=sim&&!sim.done;
- app.innerHTML=`<div class="hero"><h1>Simulasi SKD</h1><p class="mute" style="margin:0">Format CAT BKN: 30 TWK, 35 TIU, 45 TKP dalam 100 menit. Soal diacak dari bank.</p></div>
- <div class="card"><table><thead><tr><th>Subtes</th><th class="n">Soal</th><th class="n">Nilai maks.</th><th class="n">Ambang batas</th></tr></thead><tbody>${['TWK','TIU','TKP'].map(k=>`<tr><td>${k}</td><td class="n">${NQ[k]}</td><td class="n">${MAX[k]}</td><td class="n"><b>${PG[k]}</b></td></tr>`).join('')}<tr><td><b>Total</b></td><td class="n">110</td><td class="n">550</td><td class="n">tiap subtes wajib lolos</td></tr></tbody></table>
+ app.innerHTML=`<div class="hero"><h1>${SNAME}</h1><p class="mute" style="margin:0">${ONLY?`${SIMQ} soal ${ONLY} dalam ${SIMMIN} menit, sebanding dengan waktu SKD asli (110 soal / 100 menit).`:'Format CAT BKN: 30 TWK, 35 TIU, 45 TKP dalam 100 menit.'} Soal diacak dari bank.</p></div>
+ <div class="card"><table><thead><tr><th>Subtes</th><th class="n">Soal</th><th class="n">Nilai maks.</th><th class="n">Ambang batas</th></tr></thead><tbody>${KINDS.map(k=>`<tr><td>${k}</td><td class="n">${NQ[k]}</td><td class="n">${MAX[k]}</td><td class="n"><b>${PG[k]}</b></td></tr>`).join('')}${ONLY?'':'<tr><td><b>Total</b></td><td class="n">110</td><td class="n">550</td><td class="n">tiap subtes wajib lolos</td></tr>'}</tbody></table>
  <p class="sm mute">Ambang batas formasi umum CPNS 2026 (KepmenPANRB No. 674/2026). Sekolah kedinasan memakai TKP 156.</p>
  <label class="sm" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="lrn" ${learnOn()?'checked':''}> Tampilkan kunci &amp; pembahasan langsung saat memilih jawaban</label>
- <div class="cta">${running?`<button class="btn-red" id="cont">Lanjutkan simulasi (${sim.ans.filter(a=>a!=null).length}/110 terjawab)</button><button id="new">Mulai baru</button>`:`<button class="btn-red" id="new">Mulai simulasi</button>`}${sim&&sim.done?`<button id="rv">Lihat hasil terakhir</button>`:''}</div></div>
- ${last.length?`<h2 style="margin:26px 0 10px;font-size:22px">Riwayat</h2><div class="card"><table><thead><tr><th>Tanggal</th><th class="n">TWK</th><th class="n">TIU</th><th class="n">TKP</th><th class="n">Total</th><th>Status</th></tr></thead><tbody>${last.slice(-10).reverse().map(h=>`<tr><td>${esc(h.d)}</td><td class="n">${h.s.TWK}</td><td class="n">${h.s.TIU}</td><td class="n">${h.s.TKP}</td><td class="n"><b>${h.s.TWK+h.s.TIU+h.s.TKP}</b></td><td>${h.p?'Lolos':'Belum lolos'}</td></tr>`).join('')}</tbody></table></div>`:''}`;
- const nb=document.getElementById('new');nb.onclick=()=>{const go=()=>{const refs=[...sample('TWK',30),...sample('TIU',35),...sample('TKP',45)];sim={refs,ans:refs.map(()=>null),flag:refs.map(()=>false),end:Date.now()+100*60000,done:false,learn:store.get('skd-learn',true)};store.set('skd-sim',sim);runSim()};running?ask('Simulasi yang sedang berjalan akan dibuang. Mulai baru?',go):go()};
+ <div class="cta">${running?`<button class="btn-red" id="cont">Lanjutkan simulasi (${sim.ans.filter(a=>a!=null).length}/${sim.refs.length} terjawab)</button><button id="new">Mulai baru</button>`:`<button class="btn-red" id="new">Mulai simulasi</button>`}${sim&&sim.done?`<button id="rv">Lihat hasil terakhir</button>`:''}</div></div>
+ ${last.length?`<h2 style="margin:26px 0 10px;font-size:22px">Riwayat</h2><div class="card"><table><thead><tr><th>Tanggal</th>${KINDS.map(k=>`<th class="n">${k}</th>`).join('')}${ONLY?'':'<th class="n">Total</th>'}<th>Status</th></tr></thead><tbody>${last.slice(-10).reverse().map(h=>`<tr><td>${esc(h.d)}</td>${KINDS.map(k=>`<td class="n">${h.s[k]}</td>`).join('')}${ONLY?'':`<td class="n"><b>${h.s.TWK+h.s.TIU+h.s.TKP}</b></td>`}<td>${h.p?'Lolos':'Belum lolos'}</td></tr>`).join('')}</tbody></table></div>`:''}`;
+ const nb=document.getElementById('new');nb.onclick=()=>{const go=()=>{const refs=KINDS.flatMap(k=>sample(k,NQ[k]));sim={refs,ans:refs.map(()=>null),flag:refs.map(()=>false),end:Date.now()+SIMMIN*60000,done:false,learn:store.get('skd-learn',true)};store.set('skd-sim',sim);runSim()};running?ask('Simulasi yang sedang berjalan akan dibuang. Mulai baru?',go):go()};
  document.getElementById('lrn').onchange=e=>{store.set('skd-learn',e.target.checked);if(sim&&!sim.done){sim.learn=e.target.checked;store.set('skd-sim',sim)}};
  const c=document.getElementById('cont');if(c)c.onclick=runSim;const rv=document.getElementById('rv');if(rv)rv.onclick=result;
 }
-function runSim(){view={name:'prac',title:'Simulasi SKD',refs:sim.refs,i:0,opt:{sim:true},grid:true};renderQ();stopTick();tick=setInterval(updTimer,1000)}
+function runSim(){view={name:'prac',title:SNAME,refs:sim.refs,i:0,opt:{sim:true},grid:true};renderQ();stopTick();tick=setInterval(updTimer,1000)}
 function stopTick(){if(tick){clearInterval(tick);tick=null}}
 function updTimer(){const el=document.getElementById('tm');if(!sim||sim.done)return;const ms=sim.end-Date.now();if(ms<=0){stopTick();finishSim();return}if(!el)return;const m=Math.floor(ms/60000),s=Math.floor(ms%60000/1000);el.textContent=`${m}:${String(s).padStart(2,'0')}`;el.classList.toggle('low',ms<10*60000)}
 function finishSim(){stopTick();sim.done=true;const sc={TWK:0,TIU:0,TKP:0};sim.refs.forEach((r,j)=>{sc[T[r.t].kind]+=pts(r,sim.ans[j]);if(sim.ans[j]!=null)prog[key(r.t,r.n)]=sim.ans[j]});saveProg();sim.score=sc;store.set('skd-sim',sim);
- const h=store.get('skd-hist',[]);const d=new Date();h.push({d:d.toLocaleDateString('id-ID')+' '+d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}),s:sc,p:['TWK','TIU','TKP'].every(k=>sc[k]>=PG[k])});store.set('skd-hist',h);result()}
-function result(){view={name:'res'};const sc=sim.score,tot=sc.TWK+sc.TIU+sc.TKP,pass=['TWK','TIU','TKP'].every(k=>sc[k]>=PG[k]);
- app.innerHTML=`<div class="hero"><h1>${pass?'Lolos ambang batas':'Belum lolos ambang batas'}</h1><p class="big">${tot} <span class="mute" style="font-size:18px;font-weight:600">/ 550</span></p></div>
- <div class="res">${['TWK','TIU','TKP'].map(k=>`<div class="rbox" style="--c:${COL[k]}"><span class="mute sm">${k} · ambang ${PG[k]}</span><br><b>${sc[k]}</b><span class="mute"> / ${MAX[k]}</span><div class="bar"><i style="width:${sc[k]/MAX[k]*100}%"></i><u style="left:${PG[k]/MAX[k]*100}%"></u></div><span class="sm" style="color:${sc[k]>=PG[k]?'var(--ok)':'var(--red)'};font-weight:700">${sc[k]>=PG[k]?'Memenuhi':'Kurang '+(PG[k]-sc[k])+' poin'}</span></div>`).join('')}</div>
+ const h=store.get('skd-hist',[]);const d=new Date();h.push({d:d.toLocaleDateString('id-ID')+' '+d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}),s:sc,p:KINDS.every(k=>sc[k]>=PG[k])});store.set('skd-hist',h);result()}
+function result(){view={name:'res'};const sc=sim.score,tot=KINDS.reduce((a,k)=>a+sc[k],0),pass=KINDS.every(k=>sc[k]>=PG[k]);
+ app.innerHTML=`<div class="hero"><h1>${pass?'Lolos ambang batas':'Belum lolos ambang batas'}</h1><p class="big">${tot} <span class="mute" style="font-size:18px;font-weight:600">/ ${SIMMAX}</span></p></div>
+ <div class="res${ONLY?' one':''}">${KINDS.map(k=>`<div class="rbox" style="--c:${COL[k]}"><span class="mute sm">${k} · ambang ${PG[k]}</span><br><b>${sc[k]}</b><span class="mute"> / ${MAX[k]}</span><div class="bar"><i style="width:${sc[k]/MAX[k]*100}%"></i><u style="left:${PG[k]/MAX[k]*100}%"></u></div><span class="sm" style="color:${sc[k]>=PG[k]?'var(--ok)':'var(--red)'};font-weight:700">${sc[k]>=PG[k]?'Memenuhi':'Kurang '+(PG[k]-sc[k])+' poin'}</span></div>`).join('')}</div>
  <div class="cta"><button class="btn-red" id="rv">Tinjau jawaban &amp; pembahasan</button><button data-go="sim">Kembali</button></div>`;
  document.getElementById('rv').onclick=()=>{view={name:'prac',title:'Tinjauan simulasi',refs:sim.refs,i:0,opt:{review:true,answers:sim.ans},grid:true};renderQ()}}
 
@@ -220,7 +224,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b
 window.appBack=()=>{const m=document.querySelector('.modal');if(m){m.remove();return true}const b=document.querySelector('[data-back]');if(b){b.click();return true}if(view.name!=='home'){go('home');return true}return false};
 
 (async()=>{try{const res=await fetch('data.json');const rd=res.body.getReader();let got=0,chunks=[];for(;;){const{done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;document.getElementById('loading').textContent=`Memuat bank soal… ${Math.round(got/1024)} KB`}
- D=JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));D.topics.forEach(t=>T[t.id]=t);go('home')}catch(e){app.innerHTML='<p>Bank soal gagal dimuat. Coba muat ulang halaman.</p>'}})();
+ D=JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));if(ONLY)D.topics=D.topics.filter(t=>t.kind===ONLY);D.topics.forEach(t=>T[t.id]=t);go('home')}catch(e){app.innerHTML='<p>Bank soal gagal dimuat. Coba muat ulang halaman.</p>'}})();
 }
 </script>
 </body>
