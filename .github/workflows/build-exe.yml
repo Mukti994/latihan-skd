@@ -1,0 +1,53 @@
+name: Build EXE (Windows)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - "app/src/main/assets/**"
+      - ".github/workflows/build-exe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Salin aplikasi web (sama dengan isi APK)
+        shell: bash
+        run: cp -r app/src/main/assets desktop/web
+
+      - name: Build LatihanSKD.exe
+        working-directory: desktop
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm install --no-audit --no-fund
+          npm run dist
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LatihanSKD-windows
+          path: desktop/dist/LatihanSKD.exe
+
+      - name: Rilis
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pc-v1.${{ github.run_number }}
+          name: Latihan SKD untuk Windows ${{ github.run_number }}
+          make_latest: false
+          body: |
+            Versi Windows (portable, tanpa instal, offline). Unduh LatihanSKD.exe lalu klik dua kali.
+            Jika muncul "Windows protected your PC": klik "More info" lalu "Run anyway".
+          files: desktop/dist/LatihanSKD.exe

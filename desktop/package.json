@@ -1,0 +1,25 @@
+{
+  "name": "latihan-skd",
+  "productName": "Latihan SKD",
+  "version": "1.0.0",
+  "description": "Latihan SKD CPNS offline (TWK, TIU, TKP)",
+  "author": "Mukti994",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "id.latihanskd.desktop",
+    "productName": "Latihan SKD",
+    "files": ["main.js", "web/**/*"],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "win": { "icon": "build/icon.png", "target": "portable" },
+    "portable": { "artifactName": "LatihanSKD.exe" }
+  }
+}
