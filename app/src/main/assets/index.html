@@ -134,7 +134,7 @@ function ask(msg,yes){const m=document.createElement('div');m.className='modal';
 function practice(title,refs,i,opt={}){view={name:'prac',title,refs,i,opt,filter:opt.filter||'all',grid:false};renderQ()}
 function renderQ(){
  const v=view,list=v.refs;if(!list.length){app.innerHTML=`<p>Tidak ada soal di daftar ini.</p><button data-go="home">Kembali</button>`;return}
- const r=list[v.i],t=T[r.t],q=Qof(r),simMode=v.opt.sim,ans=simMode?sim.ans[v.i]:prog[key(r.t,r.n)],reveal=!simMode&&ans!=null||v.opt.review;
+ const r=list[v.i],t=T[r.t],q=Qof(r),simMode=v.opt.sim,ans=simMode?sim.ans[v.i]:prog[key(r.t,r.n)],learn=simMode&&learnOn(),reveal=(!simMode||learn)&&ans!=null||v.opt.review;
  const chosen=v.opt.review?v.opt.answers[v.i]:ans;
  let optsHtml;
  const cls=c=>{if(!reveal)return c===chosen?'sel':'';if(t.kind==='TKP')return q.s[c]===5?'good':(c===chosen?'bad':'');return c===q.a?'good':(c===chosen?'bad':'')};
@@ -145,34 +145,38 @@ function renderQ(){
  else if(reveal)verdict=`<p class="verdict b">Tidak dijawab · kunci: ${L[q.a]}</p>`;
  const exp=reveal?`${q.fix?`<p class="fix"><b>Catatan koreksi:</b> ${esc(q.fix)}</p>`:''}<details class="exp" open><summary>Pembahasan</summary>${t.type==='img'?`<div class="qimg" style="margin-top:10px">${part(q,1)}</div>`:`<div class="etext">${esc(q.e)}</div>`}</details>`:'';
  const stem=t.type==='img'?`<div class="qimg">${part(q,0)}</div>`:`<p class="stem">${esc(q.q)}</p>`;
- const gridHtml=v.grid?`<div class="grid">${list.map((x,j)=>{const a=simMode?sim.ans[j]:(v.opt.review?v.opt.answers[j]:prog[key(x.t,x.n)]);let c='';if(a!=null)c=simMode?'a':(ok(x,a)?'g':'b');else if(v.opt.review)c='b';if(simMode&&sim.flag[j])c+=' r';return `<button class="${c}${j===v.i?' cur':''}" data-j="${j}">${j+1}</button>`}).join('')}</div>`:'';
+ const gridHtml=v.grid?`<div class="grid">${list.map((x,j)=>{const a=simMode?sim.ans[j]:(v.opt.review?v.opt.answers[j]:prog[key(x.t,x.n)]);let c='';if(a!=null)c=simMode&&!learn?'a':(ok(x,a)?'g':'b');else if(v.opt.review)c='b';if(simMode&&sim.flag[j])c+=' r';return `<button class="${c}${j===v.i?' cur':''}" data-j="${j}">${j+1}</button>`}).join('')}</div>`:'';
  const filt=!simMode&&!v.opt.review?`<div class="filters" role="group" aria-label="Saring">${[['all','Semua'],['todo','Belum'],['bad','Salah']].map(([k,l])=>`<button class="sm ${v.filter===k?'on':''}" data-f="${k}">${l}</button>`).join('')}</div>`:'';
  const head=simMode?`<span class="timer" id="tm"></span>`:'';
  app.innerHTML=`<div class="qbar"><button data-back aria-label="Kembali">←</button><h2>${esc(v.title)}</h2>${head}<span class="pill">${t.kind} · ${esc(t.title)} no. ${q.n}</span></div>
- <div class="qbar"><span class="mute sm">Soal ${v.i+1} dari ${list.length}</span>${filt}<button class="sm" id="tg">${v.grid?'Tutup':'Daftar'} nomor</button>${simMode?`<button class="sm" id="fl">${sim.flag[v.i]?'Hapus ragu':'Tandai ragu'}</button><button class="sm btn-red" id="fin">Selesai</button>`:''}</div>${gridHtml}
+ <div class="qbar"><span class="mute sm">Soal ${v.i+1} dari ${list.length}</span>${filt}<button class="sm" id="tg">${v.grid?'Tutup':'Daftar'} nomor</button>${simMode?`<button class="sm" id="lk">${learn?'Sembunyikan kunci':'Tampilkan kunci'}</button><button class="sm" id="fl">${sim.flag[v.i]?'Hapus ragu':'Tandai ragu'}</button><button class="sm btn-red" id="fin">Selesai</button>`:''}</div>${gridHtml}
  <article class="card" style="margin-top:12px">${stem}${optsHtml}${verdict}${exp}</article>
  <div class="qnav"><button id="pv" ${v.i?'':'disabled'}>← Sebelumnya</button><button id="nx" class="${reveal||simMode?'btn-red':''}" ${v.i<list.length-1?'':'disabled'}>Berikutnya →</button></div>`;
  app.querySelector('[data-back]').onclick=()=>simMode?ask('Keluar dari simulasi? Jawaban tersimpan, kamu bisa melanjutkan nanti.',()=>{stopTick();go('sim')}):go(v.opt.review?'sim':'home');
- app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{if(v.opt.review)return;const c=+b.dataset.c;if(simMode){sim.ans[v.i]=sim.ans[v.i]===c?null:c;store.set('skd-sim',sim);renderQ()}else if(ans==null){prog[key(r.t,r.n)]=c;saveProg();renderQ()}});
+ app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{if(v.opt.review)return;const c=+b.dataset.c;if(simMode){if(learn&&ans!=null)return;sim.ans[v.i]=sim.ans[v.i]===c?null:c;store.set('skd-sim',sim);renderQ();if(learn)showVerdict()}else if(ans==null){prog[key(r.t,r.n)]=c;saveProg();renderQ();showVerdict()}});
  app.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{v.i=+b.dataset.j;renderQ()});
  app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const t0=v.refs[v.i];v.filter=b.dataset.f;const base=v.opt.base||(v.opt.base=v.refs);v.refs=base.filter(x=>{const a=prog[key(x.t,x.n)];return v.filter==='all'||(v.filter==='todo'?a==null:a!=null&&!ok(x,a))});v.i=0;renderQ()});
  document.getElementById('tg').onclick=()=>{v.grid=!v.grid;renderQ()};
  document.getElementById('pv').onclick=()=>{v.i--;renderQ();scrollTo(0,0)};document.getElementById('nx').onclick=()=>{v.i++;renderQ();scrollTo(0,0)};
- if(simMode){document.getElementById('fl').onclick=()=>{sim.flag[v.i]=!sim.flag[v.i];store.set('skd-sim',sim);renderQ()};document.getElementById('fin').onclick=()=>{const kosong=sim.ans.filter(a=>a==null).length;ask(kosong?`Masih ada ${kosong} soal kosong. Selesaikan simulasi sekarang?`:'Selesaikan simulasi dan lihat nilai?',finishSim)};updTimer()}
+ if(simMode){document.getElementById('lk').onclick=()=>{sim.learn=!learn;store.set('skd-learn',sim.learn);store.set('skd-sim',sim);renderQ()};document.getElementById('fl').onclick=()=>{sim.flag[v.i]=!sim.flag[v.i];store.set('skd-sim',sim);renderQ()};document.getElementById('fin').onclick=()=>{const kosong=sim.ans.filter(a=>a==null).length;ask(kosong?`Masih ada ${kosong} soal kosong. Selesaikan simulasi sekarang?`:'Selesaikan simulasi dan lihat nilai?',finishSim)};updTimer()}
 }
 document.addEventListener('keydown',e=>{if(view.name!=='prac'||e.target.closest('input'))return;if(e.key==='ArrowRight'&&view.i<view.refs.length-1){view.i++;renderQ()}else if(e.key==='ArrowLeft'&&view.i>0){view.i--;renderQ()}else{const c='abcde'.indexOf(e.key.toLowerCase());if(c>=0){const b=app.querySelector(`[data-c="${c}"]`);if(b)b.click()}}});
 
 /* ---------- simulation ---------- */
+function learnOn(){return sim&&sim.learn!=null?sim.learn:store.get('skd-learn',true)}
+function showVerdict(){const vd=app.querySelector('.verdict');if(vd)vd.scrollIntoView({behavior:'smooth',block:'center'})}
 function sample(kind,n){const ts=D.topics.filter(t=>t.kind===kind),per=ts.map(()=>Math.floor(n/ts.length));const extra=[...ts.keys()].sort(()=>Math.random()-.5);for(let i=0;i<n-per.reduce((a,b)=>a+b,0);i++)per[extra[i]]++;
  return ts.flatMap((t,i)=>[...t.questions].sort(()=>Math.random()-.5).slice(0,per[i]).map(q=>({t:t.id,n:q.n}))).sort(()=>Math.random()-.5)}
 function simHome(){stopTick();view={name:'sim'};const last=store.get('skd-hist',[]);
  const running=sim&&!sim.done;
- app.innerHTML=`<div class="hero"><h1>Simulasi SKD</h1><p class="mute" style="margin:0">Format CAT BKN: 30 TWK, 35 TIU, 45 TKP dalam 100 menit. Soal diacak dari bank, tanpa pembahasan sampai selesai.</p></div>
+ app.innerHTML=`<div class="hero"><h1>Simulasi SKD</h1><p class="mute" style="margin:0">Format CAT BKN: 30 TWK, 35 TIU, 45 TKP dalam 100 menit. Soal diacak dari bank.</p></div>
  <div class="card"><table><thead><tr><th>Subtes</th><th class="n">Soal</th><th class="n">Nilai maks.</th><th class="n">Ambang batas</th></tr></thead><tbody>${['TWK','TIU','TKP'].map(k=>`<tr><td>${k}</td><td class="n">${NQ[k]}</td><td class="n">${MAX[k]}</td><td class="n"><b>${PG[k]}</b></td></tr>`).join('')}<tr><td><b>Total</b></td><td class="n">110</td><td class="n">550</td><td class="n">tiap subtes wajib lolos</td></tr></tbody></table>
  <p class="sm mute">Ambang batas formasi umum CPNS 2026 (KepmenPANRB No. 674/2026). Sekolah kedinasan memakai TKP 156.</p>
+ <label class="sm" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="lrn" ${learnOn()?'checked':''}> Tampilkan kunci &amp; pembahasan langsung saat memilih jawaban</label>
  <div class="cta">${running?`<button class="btn-red" id="cont">Lanjutkan simulasi (${sim.ans.filter(a=>a!=null).length}/110 terjawab)</button><button id="new">Mulai baru</button>`:`<button class="btn-red" id="new">Mulai simulasi</button>`}${sim&&sim.done?`<button id="rv">Lihat hasil terakhir</button>`:''}</div></div>
  ${last.length?`<h2 style="margin:26px 0 10px;font-size:22px">Riwayat</h2><div class="card"><table><thead><tr><th>Tanggal</th><th class="n">TWK</th><th class="n">TIU</th><th class="n">TKP</th><th class="n">Total</th><th>Status</th></tr></thead><tbody>${last.slice(-10).reverse().map(h=>`<tr><td>${esc(h.d)}</td><td class="n">${h.s.TWK}</td><td class="n">${h.s.TIU}</td><td class="n">${h.s.TKP}</td><td class="n"><b>${h.s.TWK+h.s.TIU+h.s.TKP}</b></td><td>${h.p?'Lolos':'Belum lolos'}</td></tr>`).join('')}</tbody></table></div>`:''}`;
- const nb=document.getElementById('new');nb.onclick=()=>{const go=()=>{const refs=[...sample('TWK',30),...sample('TIU',35),...sample('TKP',45)];sim={refs,ans:refs.map(()=>null),flag:refs.map(()=>false),end:Date.now()+100*60000,done:false};store.set('skd-sim',sim);runSim()};running?ask('Simulasi yang sedang berjalan akan dibuang. Mulai baru?',go):go()};
+ const nb=document.getElementById('new');nb.onclick=()=>{const go=()=>{const refs=[...sample('TWK',30),...sample('TIU',35),...sample('TKP',45)];sim={refs,ans:refs.map(()=>null),flag:refs.map(()=>false),end:Date.now()+100*60000,done:false,learn:store.get('skd-learn',true)};store.set('skd-sim',sim);runSim()};running?ask('Simulasi yang sedang berjalan akan dibuang. Mulai baru?',go):go()};
+ document.getElementById('lrn').onchange=e=>{store.set('skd-learn',e.target.checked);if(sim&&!sim.done){sim.learn=e.target.checked;store.set('skd-sim',sim)}};
  const c=document.getElementById('cont');if(c)c.onclick=runSim;const rv=document.getElementById('rv');if(rv)rv.onclick=result;
 }
 function runSim(){view={name:'prac',title:'Simulasi SKD',refs:sim.refs,i:0,opt:{sim:true},grid:true};renderQ();stopTick();tick=setInterval(updTimer,1000)}
